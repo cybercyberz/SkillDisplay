@@ -56,6 +56,8 @@ const ogcdOverrides = new Set([
 
 const actionMap = new Map()
 
+const ICON_BASE = "https://v2.xivapi.com/api/asset?format=png&path="
+
 export default function Action({ actionId, additionalClasses }) {
 	const [apiData, setApiData] = React.useState()
 
@@ -68,9 +70,26 @@ export default function Action({ actionId, additionalClasses }) {
 
 		let current = true
 		void (async () => {
-			const data = await (await fetch(`https://xivapi.com/Action/${actionId}?columns=Icon,Name,ActionCategoryTargetID`, {
-				mode: "cors"
-			})).json()
+			// XIVAPI v1 was retired; v2 returns the icon as a game path we turn into a PNG URL.
+			let data = { Icon: null, Name: "", ActionCategoryTargetID: 0 }
+			try {
+				const res = await fetch(
+					`https://v2.xivapi.com/api/sheet/Action/${actionId}?fields=Name,Icon,ActionCategory`,
+					{ mode: "cors" }
+				)
+				if (res.ok) {
+					const fields = (await res.json()).fields || {}
+					const icon = fields.Icon || {}
+					const path = icon.id === 0 ? null : icon.path_hr1 || icon.path
+					data = {
+						Icon: path ? ICON_BASE + encodeURIComponent(path) : null,
+						Name: fields.Name || "",
+						ActionCategoryTargetID: (fields.ActionCategory || {}).value || 0,
+					}
+				}
+			} catch (e) {
+				// Cache the miss below so a dead action id is not refetched on every render.
+			}
 			if (current) {
 				actionMap.set(actionId, data)
 				setApiData(data)
@@ -94,7 +113,7 @@ export default function Action({ actionId, additionalClasses }) {
 					? `gcd ${additionalClasses}`
 					: `ogcd ${additionalClasses}`
 			}
-			src={`https://xivapi.com/${apiData.Icon}`}
+			src={apiData.Icon}
 			alt={apiData.Name || ""}
 		/>
 	)

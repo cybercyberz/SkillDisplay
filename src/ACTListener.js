@@ -31,7 +31,18 @@ function listenActWebSocket(callback) {
 
 function listenOverlayPlugin(callback) {
 	const listener = e => {
-		callback(...e.detail)
+		// OverlayPlugin's legacy API hands over the split log line as a JSON *string*;
+		// some builds pass a real array. Accept either, ignore anything else.
+		let detail = e.detail
+		if (typeof detail === "string") {
+			try {
+				detail = JSON.parse(detail)
+			} catch (err) {
+				return
+			}
+		}
+		if (!Array.isArray(detail)) return
+		callback(...detail)
 	}
 
 	document.addEventListener("onLogLine", listener)
